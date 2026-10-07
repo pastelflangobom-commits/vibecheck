@@ -86,18 +86,23 @@ def extrair_pacotes_requirements(caminho_arquivo: str) -> list[str]:
                     pacotes.append(pkg)
     return pacotes
 
-# --- 2. MOTOR DE VARREDURA REGEX (FALLBACK / SAST) ---
+# --- 2. MOTOR DE VARREDURA DE CÓDIGO E SEGREDOS ---
 def escanear_codigo_python(diretorio: str) -> tuple[list[dict], int, int]:
-    """Percorre os arquivos .py do projeto buscando vulnerabilidades e segredos expostos."""
+    """Varre arquivos de código e configuração buscando vulnerabilidades e segredos."""
     achados = []
     total_vulns = 0
     total_secrets = 0
 
     padroes_secrets = [
-        (r'sk-[a-zA-Z0-9]{32,}', "Chave de API OpenAI Exposta", "CRITICA"),
-        (r'AKIA[0-9A-Z]{16}', "Chave de Acesso AWS Exposta", "CRITICA"),
-        (r'ghp_[a-zA-Z0-9]{36}', "Personal Access Token do GitHub Exposto", "CRITICA"),
-        (r'(?i)(password|senha|secret)\s*=\s*[\'"][^\'"]+[\'"]', "Senha/Segredo Hardcoded", "ALTA")
+        (r'\bsk-[a-zA-Z0-9_-]{20,}', "Chave de API OpenAI Exposta", "CRITICA"),
+        (r'\bAKIA[0-9A-Z]{16}\b', "Chave de Acesso AWS Exposta", "CRITICA"),
+        (r'\b(?:ASIA|A3T|AGPA|AROA|AIDA)[0-9A-Z]{16}\b', "Credencial AWS Exposta", "CRITICA"),
+        (r'\bghp_[a-zA-Z0-9]{20,}\b', "Personal Access Token do GitHub Exposto", "CRITICA"),
+        (r'\bgithub_pat_[a-zA-Z0-9_]{20,}\b', "Fine-grained Token do GitHub Exposto", "CRITICA"),
+        (r'(?i)\b(password|passwd|senha|secret|api[_-]?key|token|access[_-]?token|client[_-]?secret)\s*[:=]\s*[\'"][^\'"]{8,}[\'"]',
+         "Credencial/Segredo Hardcoded", "ALTA"),
+        (r'(?i)\b(password|passwd|senha|secret|api[_-]?key|token|access[_-]?token|client[_-]?secret)\s*[:=]\s*[^\s#]{8,}',
+         "Credencial/Segredo em Configuração", "ALTA"),
     ]
 
     padroes_vulns = [
@@ -107,32 +112,68 @@ def escanear_codigo_python(diretorio: str) -> tuple[list[dict], int, int]:
         (r'SELECT\s+.*\s+FROM\s+.*\+.*', "Possível SQL Injection", "ALTA", "Concatenação direta de variáveis em queries SQL.")
     ]
 
-    for raiz, _, ficheiros in os.walk(diretorio):
-        partes_caminho = raiz.split(os.sep)
-        if "backend" in partes_caminho or ".venv" in partes_caminho or "venv" in partes_caminho:
-            continue
+    extensoes_texto = {
+        ".py", ".js", ".ts", ".jsx", ".tsx", ".php", ".java", ".go", ".rb",
+        ".cs", ".cpp", ".c", ".h", ".json", ".yml", ".yaml", ".xml", ".ini",
+        ".cfg", ".conf", ".config", ".env", ".properties", ".toml", ".txt",
+        ".md", ".html", ".css", ".sh", ".bat", ".ps1", ".sql"
+    }
+    nomes_sensiveis = {".env", ".env.local", ".env.production", ".env.development", ".env.test"}
+
+    for raiz, diretorios, ficheiros in os.walk(diretorio):
+        diretorios[:] = [
+            d for d in diretorios
+            if d not in {".git", ".venv", "venv", "__pycache__", "node_modules"}
+        ]
 
         for ficheiro in ficheiros:
-            if ficheiro.endswith(".py"):
-                caminho_completo = os.path.join(raiz, ficheiro)
-                rel_path = os.path.relpath(caminho_completo, diretorio)
+            caminho_completo = os.path.join(raiz, ficheiro)
+            rel_path = os.path.relpath(caminho_completo, diretorio)
+            ext = os.path.splitext(ficheiro)[1].lower()
 
-                try:
-                    with open(caminho_completo, "r", encoding="utf-8", errors="ignore") as f:
-                        linhas = f.readlines()
+            eh_env_real = ficheiro.lower() in nomes_sensiveis
+            if not (eh_env_real or ext in extensoes_texto):
+                continue
+            if ficheiro.lower() == ".env.example":
+                continue
 
+            try:
+                with open(caminho_completo, "r", encoding="utf-8", errors="ignore") as f:
+                    linhas = f.readlines()
+
+                # Um .env versionado com valores preenchidos é um achado crítico.
+                if eh_env_real:
                     for num_linha, linha in enumerate(linhas, start=1):
-                        for padrao, tipo, gravidade in padroes_secrets:
-                            if re.search(padrao, linha):
+                        if re.search(r'^\s*[A-Za-z_][A-Za-z0-9_]*\s*=\s*[^\s#]+', linha):
+                            valor = linha.split("=", 1)[1].strip().strip('"').strip("'")
+                            if valor and valor.lower() not in {
+                                "changeme", "change-me", "your_value_here", "example"
+                            }:
                                 total_secrets += 1
                                 achados.append({
-                                    "tipo": tipo,
-                                    "gravidade": gravidade,
+                                    "tipo": "Arquivo .env com segredo exposto",
+                                    "gravidade": "CRITICA",
                                     "arquivo": rel_path,
                                     "linha": num_linha,
-                                    "mensagem": "Credencial sensível detetada no código-fonte."
+                                    "mensagem": "Arquivo de ambiente contém um valor configurado e está acessível no repositório. Remova-o do Git e substitua por variáveis de ambiente/secret manager."
                                 })
 
+                for num_linha, linha in enumerate(linhas, start=1):
+                    for padrao, tipo, gravidade in padroes_secrets:
+                        if re.search(padrao, linha):
+                            total_secrets += 1
+                            achados.append({
+                                "tipo": tipo,
+                                "gravidade": gravidade,
+                                "arquivo": rel_path,
+                                "linha": num_linha,
+                                "mensagem": "Credencial sensível detectada no código-fonte."
+                            })
+
+                    if ext in {
+                        ".py", ".js", ".ts", ".jsx", ".tsx", ".php", ".java",
+                        ".go", ".rb", ".cs", ".cpp", ".c", ".sh", ".sql"
+                    }:
                         for padrao, tipo, gravidade, msg in padroes_vulns:
                             if re.search(padrao, linha):
                                 total_vulns += 1
@@ -143,9 +184,27 @@ def escanear_codigo_python(diretorio: str) -> tuple[list[dict], int, int]:
                                     "linha": num_linha,
                                     "mensagem": msg
                                 })
+            except (OSError, UnicodeError):
+                continue
 
-                except Exception:
-                    continue
+    # Evita contar o mesmo achado mais de uma vez quando dois padrões coincidem.
+    unicos = {}
+    for item in achados:
+        chave = (item["tipo"], item["arquivo"], item["linha"])
+        unicos[chave] = item
+    achados = list(unicos.values())
+
+    tipos_secret = (
+        "segredo", "chave", "token", "credencial", ".env"
+    )
+    total_secrets = sum(
+        1 for item in achados
+        if any(t in item["tipo"].lower() for t in tipos_secret)
+    )
+    total_vulns = sum(
+        1 for item in achados
+        if not any(t in item["tipo"].lower() for t in tipos_secret)
+    )
 
     return achados, total_vulns, total_secrets
 
@@ -256,8 +315,9 @@ def realizar_scan(dados: ScanRequest, user=Depends(get_current_user)):
 
         todos_achados = achados_pacotes + achados_codigo + achados_semgrep + achados_trufflehog
 
-        # Cálculo do Score de Segurança
-        deducoes = (qtd_alucinados * 25) + (secrets * 20) + (vulns * 15) + (len(achados_semgrep) * 10) + (len(achados_trufflehog) * 20)
+        # O scanner próprio é a camada obrigatória. Semgrep/TruffleHog são camadas adicionais.
+        # Um segredo encontrado agora reduz 25 pontos de segurança.
+        deducoes = (qtd_alucinados * 25) + (secrets * 25) + (vulns * 15) + (len(achados_semgrep) * 10) + (len(achados_trufflehog) * 20)
         score = max(100 - deducoes, 0)
 
         resultado = {
@@ -267,7 +327,12 @@ def realizar_scan(dados: ScanRequest, user=Depends(get_current_user)):
                 "vulnerabilidades": vulns + len(achados_semgrep),
                 "segredos_expostos": secrets + len(achados_trufflehog),
                 "pacotes_alucinados": qtd_alucinados,
-                "pontuacao_seguranca": score
+                "pontuacao_seguranca": score,
+                "scanners": {
+                    "scanner_proprio": "ativo",
+                    "semgrep": "ativo" if shutil.which("semgrep") else "indisponivel",
+                    "trufflehog": "ativo" if shutil.which("trufflehog") else "indisponivel"
+                }
             },
             "achados_seguranca": todos_achados,
             "pacotes_testados": pacotes_testados
