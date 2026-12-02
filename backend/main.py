@@ -377,6 +377,7 @@ Responda em Português de forma clara e objetiva:
     if not valido:
         return {"resposta": msg_guardrail}
 
+    
     try:
         client = OpenAI(
             base_url="https://integrate.api.nvidia.com/v1",
@@ -390,10 +391,30 @@ Responda em Português de forma clara e objetiva:
             max_tokens=400
         )
 
-        return {"resposta": completion.choices[0].message.content}
+        # Verifica se a NVIDIA retornou alguma resposta
+        if not completion.choices:
+            return {
+                "resposta": "A IA não retornou nenhuma resposta. Tente novamente."
+            }
+
+        conteudo = completion.choices[0].message.content
+
+        if isinstance(conteudo, str) and conteudo.strip():
+            return {"resposta": conteudo.strip()}
+
+        # Evita enviar null para o frontend
+        print("NVIDIA NIM retornou conteúdo vazio:", completion.model)
+
+        return {
+            "resposta": "A IA respondeu sem texto. Tente novamente. Se o problema continuar, verifique os logs do servidor."
+        }
 
     except Exception as e:
-        return {"resposta": f"Erro ao consultar NVIDIA NIM: {str(e)}"}
+        print(f"Erro ao consultar NVIDIA NIM: {type(e).__name__}: {e}")
+        return {
+            "resposta": f"Erro ao consultar NVIDIA NIM: {str(e)}"
+        }
+
 
 
 @app.post("/api/v1/report", response_class=HTMLResponse)
