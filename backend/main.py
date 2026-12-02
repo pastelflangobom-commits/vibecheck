@@ -384,11 +384,17 @@ Responda em Português de forma clara e objetiva:
             api_key=api_key
         )
 
-        completion = client.chat.completions.create(
+         completion = client.chat.completions.create(
             model="nvidia/nemotron-3.5-super-vl-120b-a12b",
             messages=[{"role": "user", "content": prompt}],
             temperature=0.2,
-            max_tokens=400
+            max_tokens=1200,
+            stream=False,
+            extra_body={
+                "chat_template_kwargs": {
+                    "enable_thinking": False
+                }
+            }
         )
 
         # Verifica se a NVIDIA retornou alguma resposta
