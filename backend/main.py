@@ -384,7 +384,7 @@ Responda em Português de forma clara e objetiva:
         )
 
         completion = client.chat.completions.create(
-            model="meta/llama-3.2-90b-vision-instruct",
+            model="meta/llama-3.3-70b-instruct",
             messages=[{"role": "user", "content": prompt}],
             temperature=0.2,
             max_tokens=400
