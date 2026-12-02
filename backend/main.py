@@ -378,13 +378,14 @@ Responda em Português de forma clara e objetiva:
         return {"resposta": msg_guardrail}
 
     
+
     try:
         client = OpenAI(
             base_url="https://integrate.api.nvidia.com/v1",
             api_key=api_key
         )
 
-         completion = client.chat.completions.create(
+        completion = client.chat.completions.create(
             model="nvidia/nemotron-3.5-super-vl-120b-a12b",
             messages=[{"role": "user", "content": prompt}],
             temperature=0.2,
@@ -397,29 +398,21 @@ Responda em Português de forma clara e objetiva:
             }
         )
 
-        # Verifica se a NVIDIA retornou alguma resposta
         if not completion.choices:
-            return {
-                "resposta": "A IA não retornou nenhuma resposta. Tente novamente."
-            }
+            return {"resposta": "A IA não retornou nenhuma resposta."}
 
         conteudo = completion.choices[0].message.content
 
         if isinstance(conteudo, str) and conteudo.strip():
             return {"resposta": conteudo.strip()}
 
-        # Evita enviar null para o frontend
         print("NVIDIA NIM retornou conteúdo vazio:", completion.model)
-
-        return {
-            "resposta": "A IA respondeu sem texto. Tente novamente. Se o problema continuar, verifique os logs do servidor."
-        }
+        return {"resposta": "A IA respondeu sem texto. Tente novamente."}
 
     except Exception as e:
         print(f"Erro ao consultar NVIDIA NIM: {type(e).__name__}: {e}")
-        return {
-            "resposta": f"Erro ao consultar NVIDIA NIM: {str(e)}"
-        }
+        return {"resposta": f"Erro ao consultar NVIDIA NIM: {str(e)}"}
+
 
 
 
