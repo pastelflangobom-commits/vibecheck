@@ -60,31 +60,91 @@ class ExplainRequest(BaseModel):
     arquivo: str
     linha: int
 
+
 # --- 1. VALIDAÇÃO DE PACOTES NO PYPI ---
-def check_pypi_package(package_name: str) -> bool:
-    """Verifica se o pacote existe no registro oficial do PyPI."""
-    url = f"https://pypi.org/pypi/{package_name}/json"
-    req = urllib.request.Request(url, headers={'User-Agent': 'VibeCheckAuditor/1.0'})
+
+def check_pypi_package(package_name: str) -> bool | None:
+    """
+    Retorna:
+    True  = pacote encontrado no PyPI.
+    False = PyPI confirmou que o pacote não existe (HTTP 404).
+    None  = não foi possível confirmar por erro de conexão ou servidor.
+    """
+    from urllib.error import HTTPError, URLError
+    from urllib.parse import quote
+
+    # Remove extras, como [binary], e espaços extras.
+    nome = package_name.strip().split("[", 1)[0].strip()
+
+    # Aceita somente nomes de projetos, sem versões ou URLs.
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", nome):
+        return None
+
+    url = f"https://pypi.org/pypi/{quote(nome, safe='')}/json"
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "VibeCheckAuditor/1.0"}
+    )
+
     try:
-        with urllib.request.urlopen(req) as response:
+        with urllib.request.urlopen(req, timeout=5) as response:
             return response.status == 200
-    except Exception:
-        return False
+
+    except HTTPError as erro:
+        if erro.code == 404:
+            return False
+        return None
+
+    except (URLError, TimeoutError, OSError):
+        return None
+
 
 def extrair_pacotes_requirements(caminho_arquivo: str) -> list[str]:
-    """Extrai os nomes dos pacotes do requirements.txt."""
+    """Extrai nomes de pacotes de requirements.txt, ignorando opções e comentários."""
     pacotes = []
-    if not os.path.exists(caminho_arquivo):
+
+    if not os.path.isfile(caminho_arquivo):
         return pacotes
 
-    with open(caminho_arquivo, "r", encoding="utf-8", errors="ignore") as f:
-        for linha in f:
-            linha = linha.strip()
-            if linha and not linha.startswith("#"):
-                pkg = linha.split("==")[0].split(">=")[0].split("<=")[0].strip()
-                if pkg:
-                    pacotes.append(pkg)
+    padrao_nome = re.compile(
+        r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)"
+    )
+
+    try:
+        with open(
+            caminho_arquivo, "r", encoding="utf-8", errors="ignore"
+        ) as arquivo:
+            for linha in arquivo:
+                linha = linha.strip()
+
+                if not linha or linha.startswith("#"):
+                    continue
+
+                # Ignora opções e inclusões de outros arquivos.
+                if linha.startswith(("-", "git+", "http://", "https://")):
+                    continue
+
+                # Remove comentários no final da linha.
+                linha = linha.split(" #", 1)[0].strip()
+
+                # Trata também declarações como pacote @ URL.
+                correspondencia = padrao_nome.match(linha)
+                if not correspondencia:
+                    continue
+
+                nome = correspondencia.group(1)
+
+                # Normaliza nomes equivalentes segundo a convenção do PyPI.
+                nome = re.sub(r"[-_.]+", "-", nome).lower()
+
+                if nome and nome not in pacotes:
+                    pacotes.append(nome)
+
+    except OSError:
+        return []
+
     return pacotes
+
 
 # --- 2. MOTOR DE VARREDURA DE CÓDIGO E SEGREDOS ---
 def escanear_codigo_python(diretorio: str) -> tuple[list[dict], int, int]:
@@ -291,13 +351,30 @@ def realizar_scan(dados: ScanRequest, user=Depends(get_current_user)):
         pacotes_testados = []
         alucinados = []
 
+        
+        pacotes_testados = []
+        alucinados = []
+        verificacao_inconclusiva = []
+
         for pkg in pacotes_encontrados:
             existe = check_pypi_package(pkg)
-            pacotes_testados.append({"nome": pkg, "existe_no_pypi": existe})
-            if not existe:
+
+            pacotes_testados.append({
+                "nome": pkg,
+                "existe_no_pypi": existe
+            })
+
+            if existe is False:
+                # O PyPI confirmou que o pacote não foi encontrado.
                 alucinados.append(pkg)
 
+            elif existe is None:
+                # Erro de conexão ou resposta inesperada:
+                # não classificar como pacote inexistente.
+                verificacao_inconclusiva.append(pkg)
+
         qtd_alucinados = len(alucinados)
+
         achados_pacotes = []
         for pkg_fake in alucinados:
             achados_pacotes.append({
