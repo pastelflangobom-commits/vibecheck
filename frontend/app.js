@@ -132,7 +132,7 @@ function authShellHtml({ eyebrow, title, copy, body }) {
   return `
     <div class="auth-card">
       <div class="auth-visual">
-        <div class="auth-visual-brand"><span class="brand-mark">V</span> VibeCheck</div>
+        <div class="auth-visual-brand"><span class="brand-mark"><img class="logo-dark" src="logo-dark.png" alt=""><img class="logo-light" src="logo-light.png" alt=""></span> VibeCheck</div>
         <div>
           <p class="auth-visual-eyebrow">${escapeHtml(eyebrow)}</p>
           <h2 class="auth-visual-title">${title}</h2>
