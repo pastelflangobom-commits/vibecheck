@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-br" class="dark" style="color-scheme:dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>
+  /* Aplica o tema salvo antes da primeira pintura (evita "flash" de tema errado). Padrão: escuro. */
+  (function () {
+    var t = 'dark';
+    try { var s = localStorage.getItem('vibecheck_theme'); if (s === 'light' || s === 'dark') t = s; } catch (e) {}
+    var r = document.documentElement;
+    r.setAttribute('data-theme', t);
+    r.classList.toggle('dark', t === 'dark');
+    r.style.colorScheme = t;
+  })();
+</script>
+<title>VibeCheck — Auditoria de segurança para código gerado por IA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="icon" type="image/png" href="data:image/png;base64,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">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ===================== AUTH (Login / Solicitar acesso / Redefinir senha) ===================== -->
+<div id="authRoot" class="auth-shell hidden"></div>
+<button type="button" class="icon-btn theme-toggle theme-float" data-theme-toggle aria-label="Alternar tema" title="Alternar tema">
+          <svg class="theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg class="theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+</button>
+
+<!-- ===================== APP ===================== -->
+<div class="app-shell hidden" id="appShell">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-top">
+      <div class="brand">
+        <span class="brand-mark"><span class="logo-dark" role="img" aria-label="VibeCheck"></span><span class="logo-light" role="img" aria-label="VibeCheck"></span></span>
+        <span class="brand-name">VibeCheck</span>
+      </div>
+      <button id="btnCollapse" class="icon-btn" title="Recolher menu" aria-label="Recolher menu">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+    </div>
+
+    <nav class="sidebar-nav">
+      <p class="nav-section-label">Segurança</p>
+      <a href="#/dashboard" class="nav-item" data-route="dashboard">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>Dashboard</span>
+      </a>
+      <a href="#/analisar" class="nav-item" data-route="analisar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 4L2 12l6 8M16 4l6 8-6 8"/></svg>
+        <span>Analisar código</span>
+      </a>
+      <a href="#/historico" class="nav-item" data-route="historico">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+        <span>Histórico</span>
+      </a>
+      <a href="#/membros" class="nav-item" data-route="membros">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+        <span>Membros</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <a href="#" id="linkHelp" class="nav-item nav-item-muted">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 015 0c0 1.5-2.5 2-2.5 3.5M12 17h.01"/></svg>
+        <span>Central de ajuda</span>
+      </a>
+      <button id="btnLogout" class="nav-item nav-item-muted" style="width:100%;text-align:left;background:none;border:none">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+        <span>Sair</span>
+      </button>
+      <div id="userCard" class="user-card"></div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main-col">
+    <header class="topbar">
+      <div>
+        <p class="topbar-eyebrow">Workspace VibeCheck</p>
+        <h1 class="topbar-title" id="topbarTitle">Dashboard</h1>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btnSearch" class="search-trigger">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+          <span>Buscar no VibeCheck</span>
+          <kbd>⌘K</kbd>
+        </button>
+        <button type="button" id="btnTheme" class="icon-btn theme-toggle" data-theme-toggle aria-label="Alternar tema" title="Alternar tema">
+          <svg class="theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg class="theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+        </button>
+        <button id="btnNotifications" class="icon-btn notif-btn" aria-label="Notificações">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
+          <span id="notifBadge" class="notif-badge hidden">0</span>
+        </button>
+        <div id="topbarAvatar" class="avatar avatar-sm"></div>
+        <button id="btnMenuMobile" class="icon-btn mobile-only" aria-label="Abrir menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="content" id="content"></main>
+  </div>
+
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+</div>
+
+<!-- ===================== Overlays ===================== -->
+<div id="commandPalette" class="cmdk-overlay hidden"></div>
+<div id="modalRoot" class="modal-overlay hidden"></div>
+<div id="toast" class="toast hidden"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
