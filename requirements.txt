@@ -1,0 +1,11 @@
+fastapi==0.110.0
+uvicorn==0.28.0
+pydantic==2.6.4
+python-dotenv==1.0.1
+openai==1.14.3
+psycopg[binary]==3.2.3
+httpx==0.27.2
+# Opcionais (o motor próprio funciona sem eles; com eles a cobertura aumenta):
+#   pip install semgrep            -> SAST adicional (Java/Go/Ruby/PHP etc.)
+#   trufflehog (binário do GitHub) -> confirma se um segredo está ATIVO no provedor
+# GitPython não é mais usado: o clone agora é feito com `git` isolado (ver repo_utils.py).
