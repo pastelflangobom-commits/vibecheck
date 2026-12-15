@@ -231,7 +231,10 @@ _RE_REACT = re.compile(r"dangerouslySetInnerHTML\s*=\s*\{\{\s*__html\s*:\s*")
 _RE_VUE = re.compile(r"""v-html\s*=\s*["']([^"']+)["']""")
 _RE_EVAL = re.compile(r"(?<![\w.$])eval\s*\(|(?<![\w.$])new\s+Function\s*\(")
 _RE_EXEC = re.compile(r"(?<![\w$])(?:child_process\.)?(?:exec|execSync)\s*\(")
-_RE_SQL = re.compile(r"\.(?:query|execute|raw|\$queryRawUnsafe|\$executeRawUnsafe|queryRawUnsafe|executeRawUnsafe)\s*\(")
+_RE_SQL = re.compile(r"\.(?:query|execute|raw|\$queryRawUnsafe|\$executeRawUnsafe|queryRawUnsafe|executeRawUnsafe|prepare|all|get|run|each|exec)\s*\(")
+# métodos de nome genérico (sqlite): só contam se o texto começar como SQL de verdade
+_RE_SINK_GENERICO = re.compile(r"^\.(?:all|get|run|each|exec)\b")
+_RE_SQL_INICIO = re.compile(r"""(?is)^['"`]\s*(?:select\b.*\bfrom|insert\s+into|update\b.*\bset\b|delete\s+from)\b""")
 _RE_NOSQL = re.compile(r"\.(?:find|findOne|findOneAndUpdate|updateOne|deleteOne|deleteMany|findById)\s*\(\s*(?:req\.(?:body|query)\b|\{[^}\n]*:\s*req\.(?:body|query)\b)")
 _RE_FS = re.compile(r"\b(?:fs\.\w+|sendFile|readFile\w*|createReadStream|res\.download)\s*\(")
 _RE_REQ_IN = re.compile(r"\breq\.(?:params|query|body)\b")
@@ -247,6 +250,20 @@ _RE_RANDOM = re.compile(r"(?i)\b(\w*(?:token|secret|password|otp|nonce|apikey|se
 
 def _linha(t: str, pos: int) -> int:
     return t.count("\n", 0, pos) + 1
+
+
+def _valores_da_variavel(t: str, nome: str, ate: int) -> list[str]:
+    """Última atribuição de `nome` antes do uso, mais os `+=` posteriores a ela."""
+    rx = re.compile(rf"(?<![\w$.]){re.escape(nome)}\s*(\+?=)(?![=>])")
+    valores: list[str] = []
+    for m in rx.finditer(t, 0, ate):
+        if m.group(1) == "=":
+            valores = []
+        expr = ler_expressao(t, m.end()).strip()
+        if m.group(1) == "+=" and not expr.startswith(("'", '"', "`")):
+            expr = '"" + ' + expr
+        valores.append(expr)
+    return valores
 
 
 def escanear(arq: ArquivoFonte) -> list[Achado]:
@@ -323,9 +340,19 @@ def escanear(arq: ArquivoFonte) -> list[Achado]:
     for m in _RE_SQL.finditer(t):
         arg = ler_expressao(t, m.end())
         primeiro = _dividir_topo(arg, ",")[0].strip()
-        if primeiro.startswith(("`", "'", '"')) or "+" in primeiro:
-            if partes_inseguras(primeiro) and _SQL_KW.search(primeiro):
-                req = bool(_RE_REQ_IN.search(primeiro))
+        exprs = [primeiro]
+        var = re.fullmatch(r"([A-Za-z_$][\w$]*)(?:\.trim\(\))?", primeiro)
+        if var:
+            exprs = _valores_da_variavel(t, var.group(1), m.start())
+        montadas = [e for e in exprs if (e.startswith(("`", "'", '"')) or "+" in e) and partes_inseguras(e)]
+        if montadas and any(_SQL_KW.search(e) for e in exprs):
+            if not _RE_SINK_GENERICO.match(m.group(0)) or _RE_SQL_INICIO.match(exprs[0]):
+                # inclui const { usuario, senha } = req.query;
+                da_req = [n.split(":")[-1].split("=")[0].strip()
+                          for g in re.findall(r"(?:const|let|var)\s*\{([^}]*)\}\s*=\s*req\.(?:query|body|params)\b", t)
+                          for n in g.split(",") if n.strip()]
+                req = any(_RE_REQ_IN.search(e) or any(re.search(rf"\$\{{\s*{re.escape(n)}\b|\+\s*{re.escape(n)}\b", e) for n in da_req)
+                          for e in montadas)
                 add(m.start(), "JS-SQLI", "SQL Injection", CRITICA if req else ALTA,
                     "Query SQL montada por interpolação/concatenação de strings." + (" Há req.* na query." if req else ""),
                     cwe="CWE-89", correcao="Use placeholders: db.query('SELECT ... WHERE id = $1', [id]). Prisma: use $queryRaw com template tag.")
