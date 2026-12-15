@@ -360,6 +360,14 @@ class _Analisador(ast.NodeVisitor):
     def _r_sqli(self, node, q, ultimo):
         if ultimo in {"execute", "executemany", "executescript", "exec_driver_sql", "raw", "read_sql", "read_sql_query", "fetch", "fetchrow", "fetchval", "text"}:
             arg = node.args[0] if node.args else self._kw(node, "sql") or self._kw(node, "query")
+            # "...".strip() / dedent("...") não mudam o conteúdo da query
+            while isinstance(arg, ast.Call):
+                if isinstance(arg.func, ast.Attribute) and arg.func.attr in {"strip", "lstrip", "rstrip"}:
+                    arg = arg.func.value
+                elif _nome_simples(arg.func) == "dedent" and arg.args:
+                    arg = arg.args[0]
+                else:
+                    break
             if arg is None or isinstance(arg, ast.Constant):
                 return
             if isinstance(arg, ast.Call) and _nome_simples(arg.func) != "format":
