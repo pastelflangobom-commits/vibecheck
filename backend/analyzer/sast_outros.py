@@ -61,6 +61,39 @@ REGRAS = [
 ]
 
 
+_SQL_TXT = r"(?:select\b[^\"']*\bfrom|insert\s+into|update\s+\w+\s+set|delete\s+from)\b"
+# (atribuição da query montada, uso da variável num sink)
+_SQL_VARIAVEL = {
+    ".php": ("PHP-SQLI",
+             re.compile(rf"""(?i)(\$\w+)\s*\.?=\s*(?:"\s*{_SQL_TXT}[^"]*(?:\$\w|"\s*\.\s*\$)|'\s*{_SQL_TXT}[^']*'\s*\.\s*\$)"""),
+             r"(?:mysqli?_query|pg_query|->query|->exec|->prepare)\s*\([^;)]*{var}\b"),
+    ".java": ("JAVA-SQLI",
+              re.compile(rf"""(?i)\b(\w+)\s*\+?=\s*"\s*{_SQL_TXT}[^;]*"\s*\+\s*[a-z_]"""),
+              r"\.(?:executeQuery|executeUpdate|execute|prepareStatement|createQuery|createNativeQuery)\s*\(\s*{var}\b"),
+}
+
+
+def _sql_em_variavel(arq: ArquivoFonte, texto: str) -> list[Achado]:
+    if arq.ext not in _SQL_VARIAVEL:
+        return []
+    regra, atribuicao, uso = _SQL_VARIAVEL[arq.ext]
+    originais = arq.linhas()
+    achados: dict[int, Achado] = {}
+    for m in atribuicao.finditer(texto):
+        fim = texto.find(";", m.start())
+        if re.search(r"intval|\(int\)|real_escape_string", texto[m.start(): fim]):
+            continue
+        u = re.compile(uso.replace("{var}", re.escape(m.group(1)))).search(texto, m.end(), m.end() + 1500)
+        if u:
+            i = texto.count("\n", 0, u.start())
+            achados[i] = Achado(tipo="SQL Injection", gravidade=ALTA, arquivo=arq.rel, linha=i + 1,
+                                mensagem="Query SQL montada por concatenação/interpolação e executada a partir de uma variável.",
+                                categoria=CAT_VULN, regra=regra, confianca="media", cwe="CWE-89",
+                                evidencia=trecho(originais[i]) if i < len(originais) else None,
+                                correcao="Use prepared statements com parâmetros.")
+    return list(achados.values())
+
+
 def escanear(arq: ArquivoFonte) -> list[Achado]:
     regras = [r for r in REGRAS if arq.ext in r[4]]
     if not regras or arq.minificado or arq.gerado_automaticamente():
@@ -81,4 +114,4 @@ def escanear(arq: ArquivoFonte) -> list[Achado]:
                 achados.append(Achado(tipo=tipo, gravidade=grav, arquivo=arq.rel, linha=i + 1, mensagem=msg,
                                       categoria=CAT_CONFIG if regra.endswith("TLS") else CAT_VULN, regra=regra, confianca="alta",
                                       cwe=cwe, evidencia=trecho(originais[i]) if i < len(originais) else None, correcao=corr))
-    return achados
+    return achados + _sql_em_variavel(arq, texto)
